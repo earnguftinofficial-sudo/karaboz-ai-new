@@ -1,0 +1,72 @@
+name: Karaboz AI and Country Helper Android APKs
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+concurrency:
+  group: android-apks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-android-apks:
+    name: Build Android APKs
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Install Android SDK
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Build Karaboz AI APK
+        run: gradle --no-daemon :lite:assembleDebug
+
+      - name: Verify Karaboz AI APK
+        run: test -s lite/build/outputs/apk/debug/lite-debug.apk
+
+      - name: Upload Karaboz AI APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: karaboz-ai-apk
+          path: lite/build/outputs/apk/debug/lite-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Build Country Helper APK
+        run: gradle --no-daemon :tiktok-country-helper:assembleDebug
+
+      - name: Verify Country Helper APK
+        run: |
+          APK="$(find tiktok-country-helper/build/outputs/apk/debug -type f -name '*.apk' -size +0c | head -n 1)"
+          test -n "$APK"
+
+      - name: Upload Country Helper APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: tiktok-country-helper-apk
+          path: tiktok-country-helper/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
