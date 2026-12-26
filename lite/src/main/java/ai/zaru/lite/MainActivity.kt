@@ -149,7 +149,13 @@ class MainActivity : Activity() {
         composer.addView(videoButton)
         composer.addView(send)
         root.addView(composer)
+        // Android 15 edge-to-edge: keep content clear of system bars.
+        root.setOnApplyWindowInsetsListener { view, insets ->
+            view.setPadding(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom)
+            insets
+        }
         setContentView(root)
+        root.requestApplyInsets()
     }
 
     private fun addBubble(text: String, user: Boolean) {
@@ -159,11 +165,12 @@ class MainActivity : Activity() {
             setTextColor(if (user) -1 else 0xff172033.toInt())
             setPadding(14, 11, 14, 11)
             setBackgroundColor(if (user) 0xff2457a7.toInt() else -1)
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            textDirection = View.TEXT_DIRECTION_FIRST_STRONG
         }
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = if (user) Gravity.START else Gravity.END
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            gravity = if (user) Gravity.END else Gravity.START
             setPadding(0, 5, 0, 5)
             addView(bubble, LinearLayout.LayoutParams(-2, -2).apply {
                 width = (resources.displayMetrics.widthPixels * .82f).toInt()
@@ -394,7 +401,10 @@ class MainActivity : Activity() {
                 val requestMessages = JSONArray()
                 requestMessages.put(JSONObject().put("role", "system").put("content",
                     "You are Karaboz AI, a capable, careful and helpful multilingual assistant. " +
-                    "Always answer in the user's language and script; Urdu must be natural Urdu in Urdu script. " +
+                    "Always answer in the user's language. If the user writes Urdu in Urdu script OR Roman Urdu (for example 'hy Kia hal ha'), reply in clear, natural Urdu script. " +
+                    "Never answer a normal greeting or question with a generic canned English sentence such as 'Hello! How can I assist you today?'. " +
+                    "Answer the actual question using the conversation context; do not ignore or repeat the user's prompt. " +
+                    "If the user asks you to speak Urdu, continue in Urdu script unless asked otherwise. " +
                     "Answer the complete question directly, not with an unnecessarily short or partial reply. " +
                     "Explain important details, steps, examples and assumptions when they help the user act correctly. " +
                     "For technical tasks, give complete runnable instructions and preserve existing work. " +
